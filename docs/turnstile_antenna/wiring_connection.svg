@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" role="img" aria-label="RG-179はA給電点で分岐し、90°遅れてBに届く" font-family="'Hiragino Sans','Noto Sans JP','Yu Gothic',sans-serif" font-size="13">
+<rect width="760" height="420" fill="#ffffff"/>
+<text x="24" y="30" font-size="15" font-weight="600" fill="#1f1f1e" text-anchor="start">RG-179はA給電点で分岐し、90°遅れてBに届く</text>
+<text x="24" y="50" font-size="11.5" font-weight="400" fill="#5f5e5a" text-anchor="start">電気的な接続図。色付きの線が位相線で、実物のBはAと直交する</text>
+<line x1="40" y1="100" x2="178" y2="100" stroke="#8a8984" stroke-width="5" stroke-linecap="round"/>
+<line x1="282" y1="100" x2="420" y2="100" stroke="#8a8984" stroke-width="5" stroke-linecap="round"/>
+<text x="109" y="86" font-size="11.5" font-weight="400" fill="#5f5e5a" text-anchor="middle">A′（180°）網線側</text>
+<text x="351" y="86" font-size="11.5" font-weight="400" fill="#5f5e5a" text-anchor="middle">A（0°）芯線側</text>
+<rect x="178" y="84" width="104" height="32" rx="8" fill="none" stroke="#8a8984" stroke-width="1.25"/>
+<text x="230" y="105" font-size="13" font-weight="600" fill="#1f1f1e" text-anchor="middle">A給電点</text>
+<line x1="210" y1="116" x2="210" y2="214" stroke="#8a8984" stroke-width="2" />
+<line x1="210" y1="270" x2="210" y2="300" stroke="#8a8984" stroke-width="2" />
+<line x1="210" y1="348" x2="210" y2="376" stroke="#8a8984" stroke-width="2" />
+<text x="202" y="170" font-size="11.5" font-weight="400" fill="#5f5e5a" text-anchor="end">RG-316（50Ω）</text>
+<rect x="130" y="214" width="160" height="56" rx="8" fill="none" stroke="#8a8984" stroke-width="1.25"/>
+<text x="210" y="238" font-size="13" font-weight="600" fill="#1f1f1e" text-anchor="middle">チョークバラン</text>
+<text x="210" y="256" font-size="11.5" font-weight="400" fill="#5f5e5a" text-anchor="middle">FT-82-43に3〜4回</text>
+<rect x="122" y="300" width="176" height="48" rx="8" fill="none" stroke="#8a8984" stroke-width="1.25"/>
+<text x="210" y="328" font-size="13" font-weight="600" fill="#1f1f1e" text-anchor="middle">SMAメス（ケース底面）</text>
+<text x="210" y="396" font-size="11.5" font-weight="400" fill="#5f5e5a" text-anchor="middle">無線機へ（50Ω同軸、長さ任意）</text>
+<path d="M258 116V180H560V234" fill="none" stroke="#2a7ae2" stroke-width="2.5"/>
+<text x="409" y="146" font-size="13" font-weight="600" fill="#1f1f1e" text-anchor="middle">RG-179 位相線（75Ω）</text>
+<text x="409" y="166" font-size="11.5" font-weight="400" fill="#5f5e5a" text-anchor="middle">36.2cm（λ/4、VF0.70）</text>
+<line x1="380" y1="250" x2="508" y2="250" stroke="#8a8984" stroke-width="5" stroke-linecap="round"/>
+<line x1="612" y1="250" x2="732" y2="250" stroke="#8a8984" stroke-width="5" stroke-linecap="round"/>
+<text x="444" y="236" font-size="11.5" font-weight="400" fill="#5f5e5a" text-anchor="middle">B′（270°）網線側</text>
+<text x="672" y="236" font-size="11.5" font-weight="400" fill="#5f5e5a" text-anchor="middle">B（90°）芯線側</text>
+<rect x="508" y="234" width="104" height="32" rx="8" fill="none" stroke="#8a8984" stroke-width="1.25"/>
+<text x="560" y="255" font-size="13" font-weight="600" fill="#1f1f1e" text-anchor="middle">B給電点</text>
+<text x="560" y="296" font-size="11.5" font-weight="400" fill="#5f5e5a" text-anchor="middle">B組の実物はA組と直交する（上から見た図を参照）</text>
+</svg>
