@@ -13,7 +13,6 @@
 #include "logger.h"
 #include "util.h"
 #include "version.h"
-#include "xiao_esp32c6_pin.h"
 
 namespace transmitter_system {
 
@@ -22,18 +21,12 @@ namespace {
 /// Pins this design does not use. Parking them as inputs with a pull-down
 /// keeps them from floating.
 ///
-/// GPIO2 is deliberately absent: it is the PWM output, and it must stay
-/// under LEDC control with its external pull-down as the only thing holding
-/// it down during reset (spec 8.4).
+/// The strapping pins GPIO2, GPIO8 and GPIO9 (BOOT) are left alone: they
+/// must read high at the next reset. GPIO12-17 belong to the module's flash
+/// and GPIO18/19 to USB.
 const gpio_num_t kUnusedGpioPins[] = {
-    xiao_esp32c6_pin::kD3,             // GPIO21 (former PWM output)
-    xiao_esp32c6_pin::kWifiEnable,     // GPIO3
-    xiao_esp32c6_pin::kMtms,           // GPIO4
-    xiao_esp32c6_pin::kMtdi,           // GPIO5
-    xiao_esp32c6_pin::kMtck,           // GPIO6
-    xiao_esp32c6_pin::kMtdo,           // GPIO7
-    xiao_esp32c6_pin::kBoot,           // GPIO9
-    xiao_esp32c6_pin::kWifiAntConfig,  // GPIO14
+    static_cast<gpio_num_t>(4),   // pin 3
+    static_cast<gpio_num_t>(21),  // pin 12 (U0TXD, former PWM output)
 };
 
 }  // namespace
@@ -83,6 +76,9 @@ void TransmitterSystem::ClkTaskLoop() {
 }
 
 void TransmitterSystem::SetStatusLed(bool on) {
+  if (!hardware_config::kHasStatusLed) {
+    return;
+  }
   const bool level = hardware_config::kStatusLedActiveLow ? !on : on;
   gpio_set_level(hardware_config::kStatusLedPin, level ? 1 : 0);
   status_led_on_ = on;
@@ -105,6 +101,9 @@ void TransmitterSystem::UpdateStatusLed(int64_t now_ms) {
 }
 
 void TransmitterSystem::ConfigureStatusLed() {
+  if (!hardware_config::kHasStatusLed) {
+    return;
+  }
   gpio_reset_pin(hardware_config::kStatusLedPin);
   gpio_set_direction(hardware_config::kStatusLedPin, GPIO_MODE_OUTPUT);
   SetStatusLed(false);

@@ -13,8 +13,8 @@ namespace transmitter_system {
 namespace {
 
 constexpr adc_unit_t kAdcUnit = ADC_UNIT_1;
-constexpr adc_channel_t kMicChannel = ADC_CHANNEL_1;      // GPIO1 (D1)
-constexpr adc_channel_t kBatteryChannel = ADC_CHANNEL_0;  // GPIO0 (D0)
+constexpr adc_channel_t kMicChannel = ADC_CHANNEL_1;      // GPIO1 (pin 17)
+constexpr adc_channel_t kBatteryChannel = ADC_CHANNEL_0;  // GPIO0 (pin 18)
 
 // Attenuation. The microphone sits on a 1.65V bias with roughly +-0.5V of
 // signal, i.e. 1.15-2.15V; 6dB (about 1.75V full scale) would clip the top,

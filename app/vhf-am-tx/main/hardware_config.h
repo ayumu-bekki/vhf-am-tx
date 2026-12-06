@@ -13,46 +13,45 @@
 
 #include <cstdint>
 
-#include "xiao_esp32c6_pin.h"
-
 namespace transmitter_system {
 namespace hardware_config {
 
 // ============================================================================
-// GPIO Pin Assignments
+// GPIO Pin Assignments (v0.3 board, ESP32-C3-WROOM-02)
 //
 // The schematic (design document chapter 04) is the authority for these.
 // Firmware refers to buttons by role, never by the silkscreen number, so
 // renumbering the switches does not reach into the code.
+// "pin N" in the comments is the WROOM-02 module pin number.
 // ============================================================================
 
-// PWM (modulation) output. GPIO2 has no boot-time function, so the external
-// pull-down alone holds it at 0V during reset.
-constexpr gpio_num_t kPwmPin = xiao_esp32c6_pin::kD2;  // GPIO2
+// PWM (modulation) output. GPIO3 has no boot-time function and is high
+// impedance at reset, so the external pull-down alone holds it at 0V during
+// reset (spec 8.4 / 8.6). Never move it to GPIO20/21 (UART0, driven at reset)
+// or to a strapping pin.
+constexpr gpio_num_t kPwmPin = static_cast<gpio_num_t>(3);  // pin 15
 
-// I2C bus (Si5351A + ST7032 LCD). The v0.2 board swaps the XIAO default
-// (D4=SDA / D5=SCL): SDA is on D5 and SCL on D4. The GPIO matrix routes I2C
-// to any pin, so the swap is done here.
-constexpr gpio_num_t kI2cSdaPin = xiao_esp32c6_pin::kD5;  // GPIO23
-constexpr gpio_num_t kI2cSclPin = xiao_esp32c6_pin::kD4;  // GPIO22
+// I2C bus (Si5351A + ST7032 LCD). The GPIO matrix routes I2C to any pin.
+// GPIO20 is U0RXD, so the console must not use UART0 (sdkconfig.defaults).
+constexpr gpio_num_t kI2cSdaPin = static_cast<gpio_num_t>(10);  // pin 10
+constexpr gpio_num_t kI2cSclPin = static_cast<gpio_num_t>(20);  // pin 11
 
-// ADC inputs (ADC1 only; GPIO0-GPIO2 are the only usable pins)
-constexpr gpio_num_t kBatteryVoltagePin = xiao_esp32c6_pin::kD0;  // GPIO0
-constexpr gpio_num_t kMicrophonePin = xiao_esp32c6_pin::kD1;      // GPIO1
+// ADC inputs (ADC1 only; ADC2 on the ESP32-C3 is not usable). The channel
+// numbers in adc_sampler.cc must follow these: ADC1_CHn is GPIOn.
+constexpr gpio_num_t kBatteryVoltagePin = static_cast<gpio_num_t>(0);  // pin 18
+constexpr gpio_num_t kMicrophonePin = static_cast<gpio_num_t>(1);      // pin 17
 
-// Board LED (XIAO ESP32C6 user LED, lit by driving the pin low).
-//   - solid while the carrier is up (TxController::IsTransmitting());
-//   - otherwise blinks fast when the LCD is down, since then there is nowhere
-//     else to show the problem;
-//   - off otherwise.
-constexpr gpio_num_t kStatusLedPin = xiao_esp32c6_pin::kLedBuiltin;  // GPIO15
+// Status LED. The v0.3 board has none, so the board LED indication (solid
+// while the carrier is up, fast blink when the LCD is down) is compiled out.
+constexpr bool kHasStatusLed = false;
+constexpr gpio_num_t kStatusLedPin = static_cast<gpio_num_t>(-1);  // GPIO_NUM_NC
 constexpr bool kStatusLedActiveLow = true;
 constexpr uint32_t kStatusLedBlinkMs = 50;  // toggle period -> 10 Hz
 
 // Push buttons. Roles change per mode (spec 9.2); internal pull-ups required.
-constexpr gpio_num_t kSwModePin = xiao_esp32c6_pin::kD10;     // GPIO18 (SW0)
-constexpr gpio_num_t kSwFnPlusPin = xiao_esp32c6_pin::kD9;    // GPIO20 (SW1)
-constexpr gpio_num_t kSwFnMinusPin = xiao_esp32c6_pin::kD8;   // GPIO19 (SW2)
+constexpr gpio_num_t kSwModePin = static_cast<gpio_num_t>(5);     // pin 4 (SW0)
+constexpr gpio_num_t kSwFnPlusPin = static_cast<gpio_num_t>(6);   // pin 5 (SW1)
+constexpr gpio_num_t kSwFnMinusPin = static_cast<gpio_num_t>(7);  // pin 6 (SW2)
 
 // ============================================================================
 // Master Timing (spec 7.1)
