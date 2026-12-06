@@ -1,6 +1,6 @@
 # vhf-am-tx
 
-Seeed Studio XIAO ESP32C6 を用いた 144MHz帯 終段ドレイン変調 AM(A1A / A2A / A3E)送信機プロジェクト。
+ESP32-C3(ESP32-C3-WROOM-02)を用いた 144MHz帯 終段ドレイン変調 AM(A1A / A2A / A3E)送信機プロジェクト。
 ARDF(アマチュア無線方向探知)用のフォックスハンティング送信機(A2A)、手動キーのCW送信機(A1A)、および音声AM送信機(A3E)として動作します。
 
 ## 主な仕様
@@ -37,10 +37,10 @@ ARDF(アマチュア無線方向探知)用のフォックスハンティング�
 
 ```text
 .
-├── app/vhf-am-tx/    # ESP-IDF ファームウェア(ESP32-C6 / C++)
+├── app/vhf-am-tx/    # ESP-IDF ファームウェア(ESP32-C3 / C++)
 │   ├── main/         # アプリケーション本体ソースコード
 │   └── test/         # ホストPC上で実行可能な単体テスト
-├── pcb/vhf-am-tx/    # KiCad 基板設計データ(100×100mm 2層基板)およびガーバーデータ
+├── pcb/vhf-am-tx/    # KiCad 基板設計データ(90×95mm 2層基板)およびガーバーデータ
 └── docs/             # ハードウェア設計書(回路・定数・部品表・立ち上げ調整記録)
 ```
 
@@ -48,16 +48,16 @@ ARDF(アマチュア無線方向探知)用のフォックスハンティング�
 
 ### ファームウェアのビルド・書き込み
 
-本ファームウェアは **ESP-IDF**(ターゲット: `esp32c6`)を使用します。
+本ファームウェアは **ESP-IDF**(ターゲット: `esp32c3`)を使用します。
 
 ```sh
 cd app/vhf-am-tx
-idf.py set-target esp32c6
+idf.py set-target esp32c3
 idf.py build
 idf.py flash monitor
 ```
 
-> **Note**: 実機で USB ケーブルを接続して書き込みを行う際は、基板上のジャンパ `J9`(U6 AP63301 3.3V出力 ↔ XIAO 3V3)を取り外し、電源の競合を避けてください。また、ベンチテスト時やデバッグモードを有効化する場合は `idf.py menuconfig` の `AM Transmitter` メニューから設定を変更できます。
+> **Note**: 書き込みとログは基板の USB-C(ESP32-C3 内蔵の USB Serial/JTAG)で行います。主電源を入れたまま USB を挿してかまいません。書き込みモードに入らない場合は、Boot(TP12)を GND に落としたまま Reset(TP11)を一瞬 GND に落としてください。UART0 のピンは PWM 出力と I2C に使っているため、コンソールは USB にだけ出ます。`idf.py set-target` を実行すると `sdkconfig` が作り直され、`idf.py menuconfig` の設定は初期値に戻ります。ベンチテスト時やデバッグモードを有効化する場合は `idf.py menuconfig` の `AM Transmitter` メニューから設定を変更できます。
 
 ### ホスト単体テストの実行
 
@@ -85,7 +85,7 @@ cd app/vhf-am-tx/test
 | 最大出力 | 搬送波 1.5 W（ピーク 6 W）|
 | 変調 | 終段ドレイン変調（TLV9301 ＋ DMN6068LK3-13 のシリーズパス） |
 | 終段 / ドライバ | HTL7G06S006P（C級）/ 2SC3357（A級） |
-| MCU | Seeed XIAO ESP32-C6 |
+| MCU | ESP32-C3-WROOM-02(無線は使わない) |
 | 電源 | 4S LiFePO4（12.8 V） |
 
 ## ライセンス

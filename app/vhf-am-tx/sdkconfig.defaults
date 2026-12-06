@@ -1,11 +1,19 @@
 # 144MHz A2A/A3E Transmitter sdkconfig Default
 
-CONFIG_IDF_TARGET="esp32c6"
+CONFIG_IDF_TARGET="esp32c3"
 
 # CPU Freq
-# 160MHz: the 25kHz ISR runs a soft-float DSP chain (ESP32-C6 has no FPU),
+# 160MHz: the 25kHz ISR runs a soft-float DSP chain (ESP32-C3 has no FPU),
 # so CPU headroom directly buys ISR budget (spec 7.1: 20us limit).
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_160=y
+
+# Console on USB Serial/JTAG only. UART0 pins are taken on the v0.3 board:
+# U0TXD (GPIO21) is the PWM output and U0RXD (GPIO20) is I2C SCL.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# Keep the bootloader quiet so it does not toggle U0TXD (= PWM output).
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
 
 # C++ exceptions off (saves flash/RAM)
 CONFIG_COMPILER_CXX_EXCEPTIONS=n
