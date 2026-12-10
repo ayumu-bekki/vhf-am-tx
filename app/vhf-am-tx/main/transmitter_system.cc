@@ -21,12 +21,14 @@ namespace {
 /// Pins this design does not use. Parking them as inputs with a pull-down
 /// keeps them from floating.
 ///
-/// The strapping pins GPIO2, GPIO8 and GPIO9 (BOOT) are left alone: they
-/// must read high at the next reset. GPIO12-17 belong to the module's flash
-/// and GPIO18/19 to USB.
+/// Only the XIAO pins that are brought out and left unconnected are parked.
+/// The strapping pins (GPIO4/5/8/9/15) are left alone: they must read
+/// correctly at the next reset. GPIO3 and GPIO14 drive the XIAO's RF switch,
+/// GPIO12/13 are USB and GPIO6/7 sit on the JTAG pads.
 const gpio_num_t kUnusedGpioPins[] = {
-    static_cast<gpio_num_t>(4),   // pin 3
-    static_cast<gpio_num_t>(21),  // pin 12 (U0TXD, former PWM output)
+    static_cast<gpio_num_t>(16),  // D6 (U0TXD)
+    static_cast<gpio_num_t>(17),  // D7 (U0RXD)
+    static_cast<gpio_num_t>(21),  // D3
 };
 
 }  // namespace

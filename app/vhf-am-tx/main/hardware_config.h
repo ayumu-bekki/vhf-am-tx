@@ -17,41 +17,47 @@ namespace transmitter_system {
 namespace hardware_config {
 
 // ============================================================================
-// GPIO Pin Assignments (v0.3 board, ESP32-C3-WROOM-02)
+// GPIO Pin Assignments (v0.3 board, Seeed XIAO ESP32-C6)
 //
 // The schematic (design document chapter 04) is the authority for these.
 // Firmware refers to buttons by role, never by the silkscreen number, so
 // renumbering the switches does not reach into the code.
-// "pin N" in the comments is the WROOM-02 module pin number.
+// "Dn" in the comments is the XIAO pin name.
 // ============================================================================
 
-// PWM (modulation) output. GPIO3 has no boot-time function and is high
-// impedance at reset, so the external pull-down alone holds it at 0V during
-// reset (spec 8.4 / 8.6). Never move it to GPIO20/21 (UART0, driven at reset)
-// or to a strapping pin.
-constexpr gpio_num_t kPwmPin = static_cast<gpio_num_t>(3);  // pin 15
+// PWM (modulation) output. GPIO2 is not a strapping pin on the ESP32-C6 and
+// carries no boot-time function, so the external pull-down holds it at 0V
+// during reset (spec 8.4 / 8.6). Never move it to GPIO16/17 (UART0, driven at
+// reset) or to a strapping pin (GPIO4/5/8/9/15).
+constexpr gpio_num_t kPwmPin = static_cast<gpio_num_t>(2);  // D2
 
-// I2C bus (Si5351A + ST7032 LCD). The GPIO matrix routes I2C to any pin.
-// GPIO20 is U0RXD, so the console must not use UART0 (sdkconfig.defaults).
-constexpr gpio_num_t kI2cSdaPin = static_cast<gpio_num_t>(10);  // pin 10
-constexpr gpio_num_t kI2cSclPin = static_cast<gpio_num_t>(20);  // pin 11
+// I2C bus (Si5351A + ST7032 LCD). The v0.3 board swaps the XIAO default
+// (D4=SDA / D5=SCL): SDA is on D5 and SCL on D4, as on v0.2. The GPIO matrix
+// routes I2C to any pin, so the swap is done here. Keep SDA off GPIO16
+// (U0TXD): the ROM drives it high after every reset, which would fight a
+// device still holding SDA low after a reset mid-transfer.
+constexpr gpio_num_t kI2cSdaPin = static_cast<gpio_num_t>(23);  // D5
+constexpr gpio_num_t kI2cSclPin = static_cast<gpio_num_t>(22);  // D4
 
-// ADC inputs (ADC1 only; ADC2 on the ESP32-C3 is not usable). The channel
-// numbers in adc_sampler.cc must follow these: ADC1_CHn is GPIOn.
-constexpr gpio_num_t kBatteryVoltagePin = static_cast<gpio_num_t>(0);  // pin 18
-constexpr gpio_num_t kMicrophonePin = static_cast<gpio_num_t>(1);      // pin 17
+// ADC inputs (ADC1; the ESP32-C6 has no ADC2). The channel numbers in
+// adc_sampler.cc must follow these: ADC1_CHn is GPIOn.
+constexpr gpio_num_t kBatteryVoltagePin = static_cast<gpio_num_t>(0);  // D0
+constexpr gpio_num_t kMicrophonePin = static_cast<gpio_num_t>(1);      // D1
 
-// Status LED. The v0.3 board has none, so the board LED indication (solid
-// while the carrier is up, fast blink when the LCD is down) is compiled out.
-constexpr bool kHasStatusLed = false;
-constexpr gpio_num_t kStatusLedPin = static_cast<gpio_num_t>(-1);  // GPIO_NUM_NC
+// Board LED (XIAO ESP32C6 user LED, lit by driving the pin low).
+//   - solid while the carrier is up (TxController::IsTransmitting());
+//   - otherwise blinks fast when the LCD is down, since then there is nowhere
+//     else to show the problem;
+//   - off otherwise.
+constexpr bool kHasStatusLed = true;
+constexpr gpio_num_t kStatusLedPin = static_cast<gpio_num_t>(15);  // GPIO15
 constexpr bool kStatusLedActiveLow = true;
 constexpr uint32_t kStatusLedBlinkMs = 50;  // toggle period -> 10 Hz
 
 // Push buttons. Roles change per mode (spec 9.2); internal pull-ups required.
-constexpr gpio_num_t kSwModePin = static_cast<gpio_num_t>(5);     // pin 4 (SW0)
-constexpr gpio_num_t kSwFnPlusPin = static_cast<gpio_num_t>(6);   // pin 5 (SW1)
-constexpr gpio_num_t kSwFnMinusPin = static_cast<gpio_num_t>(7);  // pin 6 (SW2)
+constexpr gpio_num_t kSwModePin = static_cast<gpio_num_t>(18);     // D10 (SW0)
+constexpr gpio_num_t kSwFnPlusPin = static_cast<gpio_num_t>(20);   // D9 (SW1)
+constexpr gpio_num_t kSwFnMinusPin = static_cast<gpio_num_t>(19);  // D8 (SW2)
 
 // ============================================================================
 // Master Timing (spec 7.1)

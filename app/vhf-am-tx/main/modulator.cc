@@ -18,7 +18,7 @@ namespace transmitter_system {
 
 namespace {
 
-constexpr ledc_mode_t kLedcMode = LEDC_LOW_SPEED_MODE;  // C3 has no high speed
+constexpr ledc_mode_t kLedcMode = LEDC_LOW_SPEED_MODE;  // C6 has no high speed
 constexpr ledc_timer_t kLedcTimer = LEDC_TIMER_0;
 constexpr ledc_channel_t kLedcChannel = LEDC_CHANNEL_0;
 
@@ -100,7 +100,7 @@ bool Modulator::Initialize() {
       static_cast<ledc_timer_bit_t>(hardware_config::kPwmBits);
   timer_config.timer_num = kLedcTimer;
   timer_config.freq_hz = hardware_config::kPwmHz;
-  timer_config.clk_cfg = LEDC_USE_APB_CLK;  // 80MHz APB on ESP32-C3
+  timer_config.clk_cfg = LEDC_USE_PLL_DIV_CLK;  // 80MHz PLL_F80M on ESP32-C6
 
   esp_err_t ret = ledc_timer_config(&timer_config);
   if (ret != ESP_OK) {

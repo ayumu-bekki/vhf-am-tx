@@ -8,7 +8,7 @@
 // marked IRAM_ATTR: a flash cache miss mid-tick costs tens of microseconds,
 // which alone would blow the 20us budget of spec 7.1.
 //
-// ESP32-C3 has no FPU (rv32imc / ilp32), so every float operation here is a
+// ESP32-C6 has no FPU (rv32imac / ilp32), so every float operation here is a
 // soft-float library call. Measure before adding stages - see the ISR timing
 // statistics surfaced in the test modes.
 
@@ -20,7 +20,7 @@ namespace transmitter_system {
 
 /// Collapses subnormals to zero.
 ///
-/// ESP32-C3 has no FPU, so every float operation is a libgcc call, and those
+/// ESP32-C6 has no FPU, so every float operation is a libgcc call, and those
 /// take a markedly slower path for subnormal operands. When the input goes
 /// quiet the filter states decay smoothly into that range and stay there:
 /// measured on hardware, the A3E chain cost 29.8us of DSP on decaying silence
