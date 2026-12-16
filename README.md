@@ -31,7 +31,7 @@ ARDF(アマチュア無線方向探知)用のフォックスハンティング�
 | WPM | CW 速度(5〜40) |
 
 - LCD 上段の右端に出力の段を `H`(1.5 W)/ `M`(500 mW)/ `L`(100 mW)で、VOICE・CW・ARDF モードのときだけ常時表示します(FAULT 表示中は出しません。PWR モードは上段が `H:1.5W` / `M:500mW` / `L:100mW`)。下段の右端はバッテリー電圧です。
-- `idf.py menuconfig` の `AM Transmitter` メニューで **ARDF モード**と **CW モード**を個別に無効にできます。ARDF を無効にすると ARDF・ID・WPM の各モードが巡回から外れます(CALL は残ります)。デバッグ用のテストモード(`D:DUTY` / `D:CARR` / `D:TONE` / `D:DOT` / `D:BRST`)も同じメニューで有効にします。`D:DOT` は A1A の短点を連続送出し、`D:CARR` の S は PWR で選んだ段の搬送波を出します。
+- `idf.py menuconfig` の `AM Transmitter` メニューで **ARDF モード**と **CW モード**を個別に無効にできます。ARDF を無効にすると ARDF・ID・WPM の各モードが巡回から外れます(CALL は残ります)。デバッグ用のテストモード(`D:DUTY` / `D:CARR` / `D:TONE` / `D:BRST` / `D:MEASURE`)も同じメニューで有効にします。`D:CARR` の S は PWR で選んだ段の搬送波を出します。`D:MEASURE` は JARD 基本保証のスプリアス測定用で、SW1 で項目(CARRIER / A1A DOT / A2A DOT / A2A TONE / A3E MIC)を選び、SW2 で送信を開始・停止します。出力は PWR の設定によらず 1.5W で、120 秒で自動停止します。
 
 ## ディレクトリ構成
 

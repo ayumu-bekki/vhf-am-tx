@@ -936,16 +936,16 @@
 		(uuid "52c6c31b-d40f-4d2c-a4d8-e21ec73f3c6c")
 	)
 	(junction
-		(at 67.31 58.42)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "75bf408b-5a8a-4183-90db-3c1e7cd592e7")
-	)
-	(junction
 		(at 80.01 58.42)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "afc11fa7-b59d-460a-883a-b991585e4b6c")
+	)
+	(junction
+		(at 67.31 58.42)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "b2776416-ee9d-4e16-8207-116837d66767")
 	)
 	(junction
 		(at 90.17 69.85)
@@ -1017,6 +1017,16 @@
 	)
 	(wire
 		(pts
+			(xy 67.31 48.26) (xy 67.31 58.42)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "34bbd7aa-ce37-4010-b465-15ad18b59143")
+	)
+	(wire
+		(pts
 			(xy 64.77 58.42) (xy 67.31 58.42)
 		)
 		(stroke
@@ -1027,13 +1037,13 @@
 	)
 	(wire
 		(pts
-			(xy 67.31 48.26) (xy 67.31 58.42)
+			(xy 80.01 48.26) (xy 80.01 58.42)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
-		(uuid "54a7b604-411e-4246-b8f4-2572db3717a8")
+		(uuid "4992a303-554a-4641-818b-a9659088b532")
 	)
 	(wire
 		(pts
@@ -1057,23 +1067,13 @@
 	)
 	(wire
 		(pts
-			(xy 76.2 58.42) (xy 80.01 58.42)
+			(xy 76.2 48.26) (xy 80.01 48.26)
 		)
 		(stroke
 			(width 0)
 			(type default)
 		)
 		(uuid "85f9cee2-d093-4457-9daf-1637970067bf")
-	)
-	(wire
-		(pts
-			(xy 80.01 48.26) (xy 80.01 58.42)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "875d99b4-e67d-41af-ae9b-96cd9232b934")
 	)
 	(wire
 		(pts
@@ -1087,7 +1087,7 @@
 	)
 	(wire
 		(pts
-			(xy 71.12 48.26) (xy 67.31 48.26)
+			(xy 71.12 58.42) (xy 67.31 58.42)
 		)
 		(stroke
 			(width 0)
@@ -1127,7 +1127,7 @@
 	)
 	(wire
 		(pts
-			(xy 76.2 48.26) (xy 80.01 48.26)
+			(xy 76.2 58.42) (xy 80.01 58.42)
 		)
 		(stroke
 			(width 0)
@@ -1137,7 +1137,7 @@
 	)
 	(wire
 		(pts
-			(xy 67.31 58.42) (xy 71.12 58.42)
+			(xy 67.31 48.26) (xy 71.12 48.26)
 		)
 		(stroke
 			(width 0)
@@ -1259,18 +1259,18 @@
 	)
 	(symbol
 		(lib_id "Device:D_Small")
-		(at 73.66 58.42 180)
+		(at 73.66 48.26 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp no)
+		(dnp yes)
 		(fields_autoplaced yes)
 		(uuid "08b322f7-dcf4-452e-af6e-ddf34a5b2c59")
 		(property "Reference" "D1"
-			(at 73.66 52.07 0)
+			(at 73.66 41.91 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -1280,7 +1280,7 @@
 			)
 		)
 		(property "Value" "BAS70WS"
-			(at 73.66 54.61 0)
+			(at 73.66 44.45 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -1290,7 +1290,7 @@
 			)
 		)
 		(property "Footprint" "Diode_SMD:D_SOD-323_HandSoldering"
-			(at 73.66 58.42 90)
+			(at 73.66 48.26 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1301,7 +1301,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 73.66 58.42 90)
+			(at 73.66 48.26 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1312,7 +1312,7 @@
 			)
 		)
 		(property "Description" "Diode, small symbol"
-			(at 73.66 58.42 0)
+			(at 73.66 48.26 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1323,7 +1323,7 @@
 			)
 		)
 		(property "Sim.Device" "D"
-			(at 73.66 58.42 0)
+			(at 73.66 48.26 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1334,7 +1334,7 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
-			(at 73.66 58.42 0)
+			(at 73.66 48.26 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1460,7 +1460,7 @@
 				)
 			)
 		)
-		(property "Value" "0/470/1k"
+		(property "Value" "0"
 			(at 62.23 60.96 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1677,18 +1677,18 @@
 	)
 	(symbol
 		(lib_id "Device:D_Small")
-		(at 73.66 48.26 180)
+		(at 73.66 58.42 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
 		(in_bom yes)
 		(on_board yes)
 		(in_pos_files yes)
-		(dnp yes)
+		(dnp no)
 		(fields_autoplaced yes)
 		(uuid "49545b20-1129-4f65-b697-02d9bb1df1e6")
 		(property "Reference" "D2"
-			(at 73.66 41.91 0)
+			(at 73.66 52.07 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -1698,7 +1698,7 @@
 			)
 		)
 		(property "Value" "1SS270A"
-			(at 73.66 44.45 0)
+			(at 73.66 54.61 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -1708,7 +1708,7 @@
 			)
 		)
 		(property "Footprint" "Diode_THT:D_T-1_P5.08mm_Horizontal"
-			(at 73.66 48.26 90)
+			(at 73.66 58.42 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1719,7 +1719,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 73.66 48.26 90)
+			(at 73.66 58.42 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1730,7 +1730,7 @@
 			)
 		)
 		(property "Description" "Diode, small symbol"
-			(at 73.66 48.26 0)
+			(at 73.66 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1741,7 +1741,7 @@
 			)
 		)
 		(property "Sim.Device" "D"
-			(at 73.66 48.26 0)
+			(at 73.66 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -1752,7 +1752,7 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
-			(at 73.66 48.26 0)
+			(at 73.66 58.42 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)

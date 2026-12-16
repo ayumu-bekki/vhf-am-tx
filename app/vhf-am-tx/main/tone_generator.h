@@ -55,6 +55,14 @@ class ToneGenerator {
   void SetFrequencyHz(uint16_t hz);
   uint16_t GetFrequencyHz() const { return tone_hz_; }
 
+  /// Overrides the pitch and amplitude for D:MEASURE: the phase step of the
+  /// accumulator ((f / 25000) * 2^32) and the amplitude in x units. Only
+  /// change this while nothing is being sent. UseConfiguredTone() goes back to
+  /// the SetFrequencyHz() pitch and kXGainA2a.
+  void SetCustomTone(uint32_t phase_increment, float amplitude);
+  void UseConfiguredTone();
+  float GetAmplitude() const { return amplitude_; }
+
   /// Only change this while nothing is being sent.
   void SetKeyingMode(KeyingMode mode) { keying_mode_ = mode; }
   KeyingMode GetKeyingMode() const { return keying_mode_; }
@@ -77,7 +85,7 @@ class ToneGenerator {
   uint32_t envelope_index_;
   bool key_down_;
   // Tone amplitude in units of x: kXGainA2a (0.912 = 80% modulation / 0.877
-  // M2 loss at 700Hz).
+  // M2 loss at 700Hz), or kMeasA2aAmp under SetCustomTone().
   float amplitude_;
   KeyingMode keying_mode_;
   bool initialized_;

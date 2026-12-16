@@ -210,6 +210,16 @@ void Modulator::StartRampDown() {
   ramp_active_.store(true, std::memory_order_release);
 }
 
+void Modulator::StartXFadeOut() {
+  x_fade_request_.store(-1, std::memory_order_release);
+  x_fade_active_.store(true, std::memory_order_release);
+}
+
+void Modulator::ResetXFade() {
+  x_fade_request_.store(1, std::memory_order_release);
+  x_fade_active_.store(false, std::memory_order_release);
+}
+
 void Modulator::SnapRampFull() {
   ramp_request_.store(2, std::memory_order_release);
 }
@@ -249,6 +259,26 @@ void Modulator::Tick() {
       // prevent.
       const float shaped = ramp_table_[ramp_index_];
       ramp_scale_ = (ramp_direction_ > 0) ? shaped : (1.0f - shaped);
+    }
+  }
+
+  // --- x fade (D:MEASURE stop) --------------------------------------------
+  const int8_t fade_request =
+      x_fade_request_.exchange(0, std::memory_order_acq_rel);
+  if (fade_request > 0) {
+    x_fading_ = false;
+    x_fade_scale_ = 1.0f;
+  } else if (fade_request < 0) {
+    x_fading_ = true;
+    x_fade_index_ = 0;
+  }
+  if (x_fading_) {
+    if (++x_fade_index_ >= hardware_config::kTxRampSamples) {
+      x_fade_scale_ = 0.0f;
+      x_fading_ = false;
+      x_fade_active_.store(false, std::memory_order_release);
+    } else {
+      x_fade_scale_ = 1.0f - ramp_table_[x_fade_index_];
     }
   }
 
@@ -293,6 +323,9 @@ void Modulator::Tick() {
         break;
       case ModulationSource::kFixedDuty:
         break;  // handled above
+    }
+    if (source != ModulationSource::kSilent && x_fade_scale_ < 1.0f) {
+      x *= x_fade_scale_;
     }
 
     // Absolute clamp, independent of the per-mode soft limits.

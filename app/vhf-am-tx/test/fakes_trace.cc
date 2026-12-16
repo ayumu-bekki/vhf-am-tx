@@ -26,6 +26,9 @@ void Modulator::StartRampUp()   { g_trace.push_back("duty:ramp_up");   ramp_acti
 void Modulator::StartRampDown() { g_trace.push_back("duty:ramp_down"); ramp_active_.store(false); }
 
 void Modulator::SnapRampFull()  { g_trace.push_back("duty:snap_full"); ramp_active_.store(false); }
+void Modulator::StartXFadeOut() { g_trace.push_back("x:fade_out"); x_fade_active_.store(false); }
+IsrStats Modulator::GetStats() const { return {}; }
+void Modulator::ResetXFade()    { x_fade_active_.store(false); }
 
 Si5351A::Si5351A()
     : dev_handle_(nullptr), clk_output_status_(0),

@@ -73,7 +73,60 @@ bool TxController::RequestStart() {
 
 void TxController::RequestStop() {
   start_request_.store(false, std::memory_order_release);
+  drain_request_.store(false, std::memory_order_release);
   stop_request_.store(true, std::memory_order_release);
+}
+
+void TxController::RequestStopAfterDrain() {
+  start_request_.store(false, std::memory_order_release);
+  drain_request_.store(true, std::memory_order_release);
+}
+
+bool TxController::HandleDrain(TxState state) {
+  if (!drain_request_.load(std::memory_order_acquire)) {
+    draining_ = false;
+    return false;
+  }
+  if (state != TxState::kTxReady && state != TxState::kTxKeyed) {
+    // Nothing is modulated yet (starting) or a stop is already running.
+    drain_request_.store(false, std::memory_order_release);
+    draining_ = false;
+    if (state == TxState::kTxStarting) {
+      stop_request_.store(true, std::memory_order_release);
+    }
+    return false;
+  }
+
+  const ModulationSource source =
+      keyed_source_.load(std::memory_order_acquire);
+  if (!draining_) {
+    draining_ = true;
+    drain_start_ms_ = NowMs();
+    if (keyer_) {
+      keyer_->SetManualKey(false);
+      keyer_->FinishDots();
+    }
+    if (source == ModulationSource::kVoice ||
+        source == ModulationSource::kContinuousTone) {
+      modulator_->StartXFadeOut();
+    }
+  }
+
+  const bool keyer_done = source != ModulationSource::kCwKeyer || !keyer_ ||
+                          (!keyer_->IsBusy() && (!tone_ || tone_->IsSilent()));
+  const bool done = keyer_done && !modulator_->IsXFadeActive();
+  if (!done && (NowMs() - drain_start_ms_) <
+                   static_cast<int64_t>(hardware_config::kTxDrainMaxMs)) {
+    return true;
+  }
+  if (!done) {
+    ESP_LOGW(kTag, "Modulation did not wind down in %ums: stopping anyway",
+             static_cast<unsigned>(hardware_config::kTxDrainMaxMs));
+  }
+  drain_request_.store(false, std::memory_order_release);
+  draining_ = false;
+  stop_request_.store(true, std::memory_order_release);
+  return false;
 }
 
 void TxController::SetKeyed(bool keyed) {
@@ -123,6 +176,10 @@ void TxController::Tick() {
     return;  // only a restart clears this
   }
 
+  if (HandleDrain(state)) {
+    return;  // winding the modulation down; hold the state
+  }
+
   // A stop request wins over everything else, wherever we are.
   if (stop_request_.load(std::memory_order_acquire) &&
       state != TxState::kIdle && state != TxState::kTxStopping) {
@@ -153,6 +210,7 @@ void TxController::Tick() {
         // 0, so the drain sits at 0V and nothing radiates while we wait.
         modulator_->SetOutputEnabled(false);
         modulator_->SetSource(ModulationSource::kSilent);
+        modulator_->ResetXFade();
 
         // Everything that depends on the stage or the emission is decided
         // here and not touched again until the next start: the ISR only reads

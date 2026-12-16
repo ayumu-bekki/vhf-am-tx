@@ -22,6 +22,9 @@ void Modulator::StartRampUp()  { ramp_active_.store(false); }
 void Modulator::StartRampDown(){ ramp_active_.store(false); }
 
 void Modulator::SnapRampFull()  { ramp_active_.store(false); }
+void Modulator::StartXFadeOut() { x_fade_active_.store(false); }
+IsrStats Modulator::GetStats() const { return {}; }
+void Modulator::ResetXFade()    { x_fade_active_.store(false); }
 
 bool Si5351A::CarrierOutput(bool) { return true; }
 bool Si5351A::CarrierEnable()  { carrier_enabled_ = true;  return true; }

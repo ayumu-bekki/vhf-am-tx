@@ -189,6 +189,21 @@ constexpr int64_t kBurstOnMs = 5000;
 constexpr float kCarrierPeakFactor = 1.8f;
 constexpr int64_t kCarrierPeakMaxMs = 3000;
 
+// D:MEASURE (the JARD spurious measurement mode). Always 1.5W.
+// Dots: one unit on, one unit off, 25 baud (30 WPM). The 5ms edges sit inside
+// the unit, so the flat top is 30ms.
+constexpr uint32_t kMeasDotUnitMs = 40;
+constexpr uint32_t kMeasDotUnitSamples = kMeasDotUnitMs * kTickHz / 1000;  // 1000
+// A2A DOT / A2A TONE: tone and modulation depth m, corrected for the M2 loss
+// at that tone (x is defined after M2, spec 2.1).
+constexpr uint16_t kMeasA2aToneHz = 800;
+constexpr float kMeasA2aDepth = 0.80f;
+// CALIBRATE against the detector probe: m = (peak - trough) / (peak + trough).
+constexpr float kMeasA2aTrim = 1.0f;
+// kMeasA2aAmp / kMeasA2aPhaseInc are derived below, next to m2_gain().
+// Continuous transmission cap: enough for a few TinySA max-hold sweeps.
+constexpr uint32_t kMeasTxTimeoutS = 120;
+
 // ============================================================================
 // Modulation Input x (spec 2.1, 4.2, 5.1)
 // ============================================================================
@@ -233,6 +248,37 @@ constexpr uint32_t kEnvelopeSamples =
 // filter share 1kohm x 47nF (RC = 47us), the EQ poles sit at 10kHz, and the
 // band is limited to 300Hz-3kHz. The filter coefficients derived from these
 // are hard-coded in voice_dsp.cc; change them there together.
+constexpr float kM2R = 1.0e3f;   // M2, per stage [ohm]
+constexpr float kM2C = 47.0e-9f; // M2, per stage [F]
+
+namespace detail {
+constexpr float kPiF = 3.14159265358979323846f;
+// Newton's method, so m2_gain() can run at compile time (std::sqrt cannot).
+constexpr float ConstSqrt(float v) {
+  float r = v > 1.0f ? v : 1.0f;
+  for (int i = 0; i < 32; ++i) r = 0.5f * (r + v / r);
+  return r;
+}
+}  // namespace detail
+
+/// |H(f)| of M2, the two-stage RC (kM2R / kM2C) between the PWM pin and the
+/// modulator: 1 / |1 - (wRC)^2 + j 3 wRC|. 0.877 at 698Hz, 0.847 at 800Hz.
+constexpr float m2_gain(float hz) {
+  const float wrc = 2.0f * detail::kPiF * hz * kM2R * kM2C;
+  const float re = 1.0f - wrc * wrc;
+  const float im = 3.0f * wrc;
+  return 1.0f / detail::ConstSqrt(re * re + im * im);
+}
+
+// D:MEASURE tone amplitude A = m / |H(f)| * trim (x units). Must stay at or
+// below 1.0, or the trough of the tone drives the duty below 0.
+constexpr float kMeasA2aAmp =
+    kMeasA2aDepth / m2_gain(kMeasA2aToneHz) * kMeasA2aTrim;  // 0.945
+static_assert(kMeasA2aAmp <= 1.0f, "D:MEASURE tone amplitude above 1.0");
+// Phase step of the 32-bit accumulator: (f / 25000) * 2^32.
+constexpr uint32_t kMeasA2aPhaseInc = static_cast<uint32_t>(
+    static_cast<uint64_t>(kMeasA2aToneHz) * 4294967296ull / kTickHz);
+static_assert(kMeasA2aPhaseInc == 0x083126E9u, "800Hz phase step");
 
 // ============================================================================
 // ADC (spec 3)
@@ -343,6 +389,12 @@ constexpr uint32_t kA1aClkLeadMs = 1;
 constexpr uint32_t kA1aClkTailMs = 10;
 constexpr uint32_t kA1aClkLeadSamples = kA1aClkLeadMs * kTickHz / 1000;  // 25
 constexpr uint32_t kA1aClkTailSamples = kA1aClkTailMs * kTickHz / 1000;  // 250
+// A1A: the LCD may only be written in a gap at least this long after the CLK0
+// OFF request and this long before the next ON request, so a row write (about
+// 2ms per row at 100kHz) never delays a CLK0 switch on the shared I2C bus.
+// With D:MEASURE's 40ms dots that leaves a 13ms window every 80ms.
+constexpr uint32_t kA1aLcdGuardMs = 8;
+constexpr uint32_t kA1aLcdGuardSamples = kA1aLcdGuardMs * kTickHz / 1000;  // 200
 
 // Set by menuconfig: AM Transmitter -> Enable the VOICE / ARDF / CW mode.
 // Without VOICE the MIC GAIN mode goes with it. Without ARDF the ARDF, ID and
@@ -394,6 +446,10 @@ constexpr uint32_t kTxRampSamples = kTxRampMs * kTickHz / 1000;  // 125
 
 // After ramping down, wait for the drain to fall before killing CLK0.
 constexpr uint32_t kTxStopSettleMs = 10;
+
+// RequestStopAfterDrain(): the longest the modulation may take to wind down
+// (a dot run finishing its dit is 40ms) before the stop goes ahead anyway.
+constexpr uint32_t kTxDrainMaxMs = 100;
 
 // PLL lock wait after enabling CLK0
 constexpr uint32_t kPllLockWaitMs = 10;

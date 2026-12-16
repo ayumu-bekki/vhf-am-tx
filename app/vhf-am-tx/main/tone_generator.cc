@@ -43,6 +43,16 @@ void ToneGenerator::SetFrequencyHz(uint16_t hz) {
       hardware_config::kTickHz);
 }
 
+void ToneGenerator::SetCustomTone(uint32_t phase_increment, float amplitude) {
+  phase_increment_ = phase_increment;
+  amplitude_ = amplitude;
+}
+
+void ToneGenerator::UseConfiguredTone() {
+  SetFrequencyHz(tone_hz_);
+  amplitude_ = hardware_config::kXGainA2a;
+}
+
 void ToneGenerator::Initialize() {
   if (initialized_) {
     return;

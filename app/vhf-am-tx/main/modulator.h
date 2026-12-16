@@ -110,6 +110,19 @@ class Modulator {
   void SetPowerScale(float scale) {
     power_scale_.store(scale, std::memory_order_relaxed);
   }
+  float GetPowerScale() const {
+    return power_scale_.load(std::memory_order_relaxed);
+  }
+
+  /// Takes x from the keyed source down to 0 (the carrier) over 5ms with the
+  /// same raised cosine as the ramp, before a stop sequence (D:MEASURE). The
+  /// carrier level itself is untouched. Stays at 0 until ResetXFade(), which
+  /// the start sequence calls.
+  void StartXFadeOut();
+  void ResetXFade();
+  bool IsXFadeActive() const {
+    return x_fade_active_.load(std::memory_order_acquire);
+  }
 
   /// Jumps the start/stop ramp to its end value (full) without a ramp. A1A
   /// uses this: x stays at -1 while key up, so the drain is at 0V and there is
@@ -164,6 +177,13 @@ class Modulator {
   int8_t ramp_direction_;
   uint32_t ramp_index_;
   float ramp_scale_;
+
+  // x fade (ISR only, except the request flags)
+  std::atomic<bool> x_fade_active_{false};
+  std::atomic<int8_t> x_fade_request_{0};  // -1 fade out, 1 reset to full
+  bool x_fading_ = false;
+  uint32_t x_fade_index_ = 0;
+  float x_fade_scale_ = 1.0f;
 
   /// Raised-cosine ramp shape, precomputed.
   ///

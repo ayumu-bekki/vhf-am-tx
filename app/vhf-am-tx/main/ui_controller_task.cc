@@ -48,9 +48,6 @@ const char* const kPowerLabel[hardware_config::kPowerCount] = {
     "H:1.5W", "M:500mW", "L:100mW"};
 constexpr char kPowerLetter[hardware_config::kPowerCount] = {'H', 'M', 'L'};
 
-/// D:DOT sends this over and over: 24 dits.
-constexpr const char* kDotText = "EEEEEEEEEEEEEEEEEEEEEEEE";
-
 /// Finds the prefix index for the first two characters, or -1 if unknown
 /// (so the next press lands on the first prefix).
 int FindPrefixIndex(const char* callsign) {
@@ -64,9 +61,16 @@ int FindPrefixIndex(const char* callsign) {
 
 bool IsTestMode(UiMode mode) {
   return mode == UiMode::kTestDuty || mode == UiMode::kTestCarrier ||
-         mode == UiMode::kTestTone || mode == UiMode::kTestDot ||
-         mode == UiMode::kTestBurst;
+         mode == UiMode::kTestTone || mode == UiMode::kTestBurst ||
+         mode == UiMode::kTestMeasure;
 }
+
+/// How long a clip of the microphone ADC stays on the D:MEASURE A3E line.
+constexpr int64_t kMicClipShowMs = 1000;
+
+/// Button queue poll timeout while an A1A item of D:MEASURE is on the air:
+/// the LCD may only be written in part of each 80ms dot period.
+constexpr uint32_t kQueueTimeoutGatedMs = 2;
 
 /// "M23A11" - ISR max and average in microseconds, with a '!' in front when
 /// the max has broken the 20us budget of spec 7.1. The serial console is not
@@ -107,6 +111,7 @@ UiControllerTask::UiControllerTask(ST7032& lcd, TransmitterSettings& settings,
       burst_start_ms_(0),
       burst_last_cycle_(-1),
       burst_tx_active_(false),
+      measure_(tx, keyer, modulator),
       battery_voltage_(0.0f),
       splash_until_ms_(0),
       last_display_ms_(0),
@@ -146,20 +151,33 @@ void UiControllerTask::Initialize() {
 
 void UiControllerTask::Update() {
   ButtonEvent event = {};
-  if (event_queue_.ReceiveWait(&event, kQueueTimeoutMs)) {
+  const uint32_t timeout = (mode_ == UiMode::kTestMeasure &&
+                            measure_.NeedsI2cGate())
+                               ? kQueueTimeoutGatedMs
+                               : kQueueTimeoutMs;
+  if (event_queue_.ReceiveWait(&event, timeout)) {
     DispatchEvent(event);
   }
 
   ApplyPendingFrequency(/*force=*/false);
   UpdateCarrierPeakTimeout();
   UpdateBurst();
-  UpdateDot();
+  if (mode_ == UiMode::kTestMeasure) {
+    const bool was_active = measure_.IsActive();
+    measure_.Tick();
+    if (was_active != measure_.IsActive()) {
+      last_display_ms_ = 0;  // show the stop at once
+    }
+  }
   UpdateArdfStopHold();
   settings_.Tick();
 
+  // A deferred refresh (A1A gate) leaves last_display_ms_ alone, so it is
+  // tried again on the next pass.
   const int64_t now = NowMs();
   if ((now - last_display_ms_) >=
-      static_cast<int64_t>(hardware_config::kDisplayUpdateIntervalMs)) {
+          static_cast<int64_t>(hardware_config::kDisplayUpdateIntervalMs) &&
+      DisplayWritable()) {
     last_display_ms_ = now;
     UpdateDisplay();
   }
@@ -223,8 +241,8 @@ bool UiControllerTask::IsModeEnabled(UiMode mode) {
     case UiMode::kTestDuty:
     case UiMode::kTestCarrier:
     case UiMode::kTestTone:
-    case UiMode::kTestDot:
     case UiMode::kTestBurst:
+    case UiMode::kTestMeasure:
       return hardware_config::kDebugModesEnabled;
     default:
       return true;
@@ -261,6 +279,9 @@ bool UiControllerTask::IsModeSwitchAllowed() const {
     return false;
   }
   // Test modes that are actively driving the output count as transmitting.
+  if (mode_ == UiMode::kTestMeasure && measure_.IsActive()) {
+    return false;
+  }
   return !(IsTestMode(mode_) && test_output_on_);
 }
 
@@ -341,7 +362,6 @@ void UiControllerTask::OnFnPlusPress() {
 
     case UiMode::kTestCarrier:
     case UiMode::kTestTone:
-    case UiMode::kTestDot:
       // Toggle the carrier through the normal start/stop sequence, so the
       // ordering rules of spec 8.2 / 8.3 apply here too.
       if (test_output_on_) {
@@ -350,17 +370,21 @@ void UiControllerTask::OnFnPlusPress() {
       }
       tx_.SetKeyedSource(mode_ == UiMode::kTestTone
                              ? ModulationSource::kContinuousTone
-                         : mode_ == UiMode::kTestDot
-                             ? ModulationSource::kCwKeyer
                              : ModulationSource::kSilent);
       ApplyTxSettings();
       if (tx_.RequestStart()) {
         test_output_on_ = true;
         carrier_on_ms_ = NowMs();
-        if (mode_ == UiMode::kTestTone || mode_ == UiMode::kTestDot) {
+        if (mode_ == UiMode::kTestTone) {
           tx_.SetKeyed(true);
         }
       }
+      break;
+
+    case UiMode::kTestMeasure:
+      // SW1 picks the item (ignored on the air).
+      measure_.ClearTimedOut();
+      measure_.OnSelect();
       break;
 
     case UiMode::kTestBurst:
@@ -422,6 +446,13 @@ void UiControllerTask::OnFnMinusPress() {
 
     case UiMode::kTestDuty:
       AdjustTestDuty(-1);
+      break;
+
+    case UiMode::kTestMeasure:
+      // SW2 starts and stops.
+      measure_.ClearTimedOut();
+      measure_.SetFrequencyHz(pending_frequency_hz_);
+      measure_.OnExecute();
       break;
 
     case UiMode::kTestCarrier:
@@ -524,10 +555,20 @@ void UiControllerTask::EnterMode(UiMode mode) {
       break;
 
     case UiMode::kTestTone:
-    case UiMode::kTestDot:
     case UiMode::kTestBurst:
       test_output_on_ = false;
       burst_tx_active_ = false;
+      break;
+
+    case UiMode::kTestMeasure:
+      test_output_on_ = false;
+      measure_.SetFrequencyHz(pending_frequency_hz_);
+      measure_.Enter();
+      if (adc_) {
+        adc_->ConsumeMicPeak();
+      }
+      mic_peak_shown_ = 0;
+      mic_clip_until_ms_ = 0;
       break;
 
     default:
@@ -568,12 +609,12 @@ void UiControllerTask::LeaveMode(UiMode mode) {
       break;
 
     case UiMode::kTestCarrier:
+    case UiMode::kTestMeasure:
+      measure_.Leave();
+      break;
+
     case UiMode::kTestTone:
-    case UiMode::kTestDot:
     case UiMode::kTestBurst:
-      if (mode == UiMode::kTestDot) {
-        keyer_.Stop();
-      }
       if (tx_.IsTransmitting()) {
         tx_.RequestStop();
       }
@@ -678,10 +719,15 @@ void UiControllerTask::AdjustPower(int direction) {
 
 /// Hands the stage and the emission of the current mode to the TX controller,
 /// which latches them when the next transmission starts. ARDF and everything
-/// but the CW mode are A2A; the CW mode and D:DOT are A1A; the D:CARR levels
-/// other than S run at 1.5W whatever the stage is (calibration reference).
+/// but the CW mode are A2A; the CW mode is A1A; the D:CARR levels other than
+/// S run at 1.5W whatever the stage is (calibration reference). D:MEASURE
+/// decides for itself, per item, always at 1.5W.
 void UiControllerTask::ApplyTxSettings() {
-  const bool a1a = mode_ == UiMode::kCw || mode_ == UiMode::kTestDot;
+  if (mode_ == UiMode::kTestMeasure) {
+    measure_.ApplyTxSettings();
+    return;
+  }
+  const bool a1a = mode_ == UiMode::kCw;
   tx_.SetEmission(a1a ? Emission::kA1a : Emission::kA2a);
   tx_.SetManualKeying(mode_ == UiMode::kCw);
 
@@ -779,9 +825,6 @@ float UiControllerTask::CarrierLevelValue() const {
 }
 
 void UiControllerTask::StopTestOutput() {
-  if (mode_ == UiMode::kTestDot) {
-    keyer_.Stop();
-  }
   tx_.SetKeyed(false);
   tx_.RequestStop();
   test_output_on_ = false;
@@ -813,18 +856,6 @@ void UiControllerTask::UpdateArdfStopHold() {
     ardf_stop_press_ms_ = 0;
     ardf_.Stop();
     UpdateDisplay();
-  }
-}
-
-// D:DOT: keep the keyer fed with dits while the carrier is up.
-void UiControllerTask::UpdateDot() {
-  if (mode_ != UiMode::kTestDot || !test_output_on_) {
-    return;
-  }
-  const TxState state = tx_.GetState();
-  if ((state == TxState::kTxReady || state == TxState::kTxKeyed) &&
-      !keyer_.IsBusy()) {
-    keyer_.Send(kDotText);
   }
 }
 
@@ -946,9 +977,6 @@ void UiControllerTask::FormatLine1(char* out, size_t size) const {
                     static_cast<unsigned>(settings_.GetToneHz()));
       break;
 
-    case UiMode::kTestDot:
-      std::snprintf(out, size, "D:DOT %s", on_off);
-      break;
 
     case UiMode::kTestBurst: {
       const int64_t phase_s =
@@ -961,6 +989,10 @@ void UiControllerTask::FormatLine1(char* out, size_t size) const {
       break;
     }
 
+    case UiMode::kTestMeasure:
+      FormatMeasureLine1(out, size);
+      break;
+
     case UiMode::kCount:
       std::snprintf(out, size, "?");
       break;
@@ -972,9 +1004,13 @@ void UiControllerTask::FormatLine2(char* out, size_t size) const {
   // ISR statistics instead of the frequency: D:TONE / D:BRST always, VOICE
   // while keyed (the A3E chain can only be measured while it runs, which is
   // exactly while the PTT is held).
+  if (mode_ == UiMode::kTestMeasure) {
+    FormatMeasureLine2(out, size);
+    return;
+  }
+
   const bool show_isr_stats =
-      mode_ == UiMode::kTestTone || mode_ == UiMode::kTestDot ||
-      mode_ == UiMode::kTestBurst ||
+      mode_ == UiMode::kTestTone || mode_ == UiMode::kTestBurst ||
       (mode_ == UiMode::kVoice && tx_.GetState() == TxState::kTxKeyed);
   if (show_isr_stats) {
     FormatIsrStats(modulator_.GetStats(), out, size);
@@ -997,29 +1033,106 @@ void UiControllerTask::FormatLine2(char* out, size_t size) const {
     return;
   }
 
-  // Status character right after the frequency (spec 9.5).
-  char status = ' ';
-  const float battery = battery_voltage_.load(std::memory_order_relaxed);
-  if (tx_.GetState() == TxState::kFault) {
-    status = 'X';
-  } else if (tx_.IsTransmitting()) {
-    status = '*';
-  } else if (battery > 0.0f && battery < hardware_config::kBatWarnV) {
-    status = '!';
-  }
-
-  // "145.70MHz*": two decimals are enough (the step is 20kHz).
+  // "145.70MHz*": two decimals are enough (the step is 20kHz). Status
+  // character right after the frequency (spec 9.5).
   const unsigned mhz = pending_frequency_hz_ / 1000000;
   const unsigned khz10 = (pending_frequency_hz_ % 1000000) / 10000;
-  std::snprintf(out, size, "%3u.%02uMHz%c", mhz, khz10, status);
+  std::snprintf(out, size, "%3u.%02uMHz%c", mhz, khz10, StatusChar());
+}
+
+/// Status character of spec 9.5: X fault, * on the air, ! battery warning.
+char UiControllerTask::StatusChar() const {
+  const float battery = battery_voltage_.load(std::memory_order_relaxed);
+  if (tx_.GetState() == TxState::kFault) {
+    return 'X';
+  }
+  if (tx_.IsTransmitting()) {
+    return '*';
+  }
+  if (tx_.IsInhibited() ||
+      (battery > 0.0f && battery < hardware_config::kBatWarnV)) {
+    return '!';
+  }
+  return ' ';
+}
+
+// D:MEASURE top line: "MEAS2/5 A1A DOT", or "MEAS5/5 TX 095s" while the
+// microphone item is on the air (its second line has no room for the time).
+void UiControllerTask::FormatMeasureLine1(char* out, size_t size) const {
+  const MeasureMode::Item item = measure_.GetItem();
+  const unsigned number = static_cast<unsigned>(item) + 1;
+  const unsigned count = static_cast<unsigned>(MeasureMode::Item::kCount);
+  if (item == MeasureMode::Item::kA3eMic && measure_.IsActive()) {
+    std::snprintf(out, size, "MEAS%u/%u TX %03us", number, count,
+                  static_cast<unsigned>(measure_.SecondsRemaining()));
+    return;
+  }
+  std::snprintf(out, size, "MEAS%u/%u %s", number, count,
+                MeasureMode::ItemName(item));
+}
+
+// D:MEASURE bottom line: 15 columns, then the status character in the 16th.
+//   idle      "144.920    1.5W "
+//   on air    "144.920 TX 118s*"
+//   A3E MIC   "I 213  LIM 03% *"  (CLIP! for a second after an ADC clip)
+//   timed out "144.920 TIMEOUT "
+void UiControllerTask::FormatMeasureLine2(char* out, size_t size) const {
+  constexpr int kBody = hardware_config::kLcdColumns - 1;
+  char body[32];  // cut to kBody below
+  const unsigned mhz = pending_frequency_hz_ / 1000000;
+  const unsigned khz = (pending_frequency_hz_ % 1000000) / 1000;
+
+  if (measure_.IsActive() &&
+      measure_.GetItem() == MeasureMode::Item::kA3eMic) {
+    const unsigned peak = mic_peak_shown_ > 9999 ? 9999 : mic_peak_shown_;
+    if (NowMs() < mic_clip_until_ms_) {
+      std::snprintf(body, sizeof(body), "I%4u  CLIP!", peak);
+    } else {
+      const float activity = voice_ ? voice_->GetLimiterActivity() : 0.0f;
+      unsigned percent = static_cast<unsigned>(activity * 100.0f + 0.5f);
+      if (percent > 99) percent = 99;
+      std::snprintf(body, sizeof(body), "I%4u  LIM %02u%%", peak, percent);
+    }
+  } else if (measure_.IsActive()) {
+    std::snprintf(body, sizeof(body), "%3u.%03u TX %3us", mhz, khz,
+                  static_cast<unsigned>(measure_.SecondsRemaining()));
+  } else if (measure_.IsTimedOut()) {
+    std::snprintf(body, sizeof(body), "%3u.%03u TIMEOUT", mhz, khz);
+  } else {
+    // The level is fixed: PWR is not consulted.
+    std::snprintf(body, sizeof(body), "%3u.%03u    1.5W", mhz, khz);
+  }
+  std::snprintf(out, size, "%-*.*s%c", kBody, kBody, body, StatusChar());
 }
 
 bool UiControllerTask::SplashActive() const {
   return splash_until_ms_ != 0 && NowMs() < splash_until_ms_;
 }
 
+// A1A item of D:MEASURE on the air: only write inside a dot gap, clear of
+// the CLK0 switching (spec 10.3). Everything else can write at any time.
+bool UiControllerTask::DisplayWritable() const {
+  return !(mode_ == UiMode::kTestMeasure && measure_.NeedsI2cGate() &&
+           !keyer_.IsI2cQuiet());
+}
+
+// Peak hold: the new peak, or 3/4 of the last one shown, whichever is larger.
+// At the 100ms refresh that falls away in under a second. The clip flag is
+// latched for the D:MEASURE A3E line.
+void UiControllerTask::UpdateMicPeak() {
+  if (!adc_) {
+    return;
+  }
+  const uint32_t peak = adc_->ConsumeMicPeak();
+  const uint32_t decayed = mic_peak_shown_ * 3 / 4;
+  mic_peak_shown_ = peak > decayed ? peak : decayed;
+  if (adc_->IsClipping()) {
+    mic_clip_until_ms_ = NowMs() + kMicClipShowMs;
+  }
+}
+
 void UiControllerTask::UpdateDisplay() {
-  if (!lcd_.IsReady()) {
+  if (!lcd_.IsReady() || !DisplayWritable()) {
     return;
   }
 
@@ -1033,12 +1146,10 @@ void UiControllerTask::UpdateDisplay() {
     // Blank when no callsign has been saved.
     std::snprintf(line2, sizeof(line2), "%s", settings_.GetCallsign());
   } else {
-    if (mode_ == UiMode::kMicGain && adc_) {
-      // Peak hold: the new peak, or 3/4 of the last one shown, whichever is
-      // larger. At the 100ms refresh that falls away in under a second.
-      const uint32_t peak = adc_->ConsumeMicPeak();
-      const uint32_t decayed = mic_peak_shown_ * 3 / 4;
-      mic_peak_shown_ = peak > decayed ? peak : decayed;
+    if (mode_ == UiMode::kMicGain ||
+        (mode_ == UiMode::kTestMeasure &&
+         measure_.GetItem() == MeasureMode::Item::kA3eMic)) {
+      UpdateMicPeak();
     }
 
     FormatLine1(line1, sizeof(line1));
@@ -1058,9 +1169,10 @@ void UiControllerTask::UpdateDisplay() {
     }
 
     // Battery voltage in the bottom right corner ("12.8V"). It is laid over
-    // whatever the second line holds, ISR statistics included.
+    // whatever the second line holds, ISR statistics included. D:MEASURE
+    // uses the whole line.
     const float battery = battery_voltage_.load(std::memory_order_relaxed);
-    if (battery > 0.0f) {
+    if (battery > 0.0f && mode_ != UiMode::kTestMeasure) {
       constexpr size_t kVoltCols = 5;
       char volt[kVoltCols + 1];
       std::snprintf(volt, sizeof(volt), "%4.1fV", static_cast<double>(battery));

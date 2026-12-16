@@ -57,6 +57,13 @@ $CXX $FLAGS -include algorithm -include string -o /tmp/test_a1a test_a1a.cc fake
 /tmp/test_a1a
 
 echo
+echo "=== D:MEASURE ==="
+$CXX $FLAGS -include algorithm -o /tmp/test_measure test_measure.cc fakes_trace.cc \
+    $MAIN/morse.cc $MAIN/tone_generator.cc $MAIN/cw_keyer.cc \
+    $MAIN/tx_controller.cc $MAIN/measure_mode.cc
+/tmp/test_measure
+
+echo
 echo "=== settings: background save ==="
 $CXX $FLAGS -pthread -o /tmp/test_settings test_settings.cc \
     $MAIN/transmitter_settings.cc $MAIN/morse.cc

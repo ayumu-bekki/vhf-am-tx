@@ -67,6 +67,19 @@ void CwKeyer::Send(const char* text) {
   }
   pending_text_[i] = '\0';
 
+  pending_dots_.store(false, std::memory_order_relaxed);
+  busy_.store(true, std::memory_order_release);
+  pending_load_.store(true, std::memory_order_release);
+}
+
+void CwKeyer::SendDots(uint32_t unit_samples) {
+  pending_load_.store(false, std::memory_order_release);
+  pending_text_[0] = '\0';
+  pending_dot_unit_ = unit_samples;
+  // Cleared here, not on load, so a FinishDots() that follows before the ISR
+  // has picked this up still counts.
+  finish_dots_.store(false, std::memory_order_release);
+  pending_dots_.store(true, std::memory_order_relaxed);
   busy_.store(true, std::memory_order_release);
   pending_load_.store(true, std::memory_order_release);
 }
@@ -98,11 +111,13 @@ float CwKeyer::Tick() {
     ResetSequence();
     clk_hold_ = false;
     text_[0] = '\0';
+    dot_mode_ = false;
     tone_->SetKey(false);
     if (!pending_load_.load(std::memory_order_acquire)) {
       busy_.store(false, std::memory_order_release);
       const float x = tone_->Next();
       UpdateClkRequests();
+      UpdateI2cQuiet();
       return x;
     }
   }
@@ -110,7 +125,28 @@ float CwKeyer::Tick() {
   if (pending_load_.exchange(false, std::memory_order_acq_rel)) {
     std::memcpy(text_, pending_text_, sizeof(text_));
     ResetSequence();
+    dot_mode_ = pending_dots_.load(std::memory_order_relaxed);
+    if (dot_mode_) {
+      const uint32_t unit = pending_dot_unit_ > hardware_config::kEnvelopeSamples
+                                ? pending_dot_unit_
+                                : hardware_config::kEnvelopeSamples + 1;
+      // The envelope leaves zero on the key-down tick and is back at zero
+      // kEnvelopeSamples - 1 ticks after the key-up tick, so holding the key
+      // one tick past (unit - envelope) makes the dit exactly one unit long.
+      dot_key_samples_ = unit - hardware_config::kEnvelopeSamples + 1;
+      dot_gap_samples_ = unit + hardware_config::kEnvelopeSamples - 1;
+    }
     busy_.store(true, std::memory_order_release);
+  }
+
+  // FinishDots() during a gap: nothing is being sent, so end here instead of
+  // waiting the gap out. Clearing the hold lets a CLK0 ON already requested
+  // for the next dit go off again.
+  if (dot_mode_ && phase_ == Phase::kIntraGap && tone_->IsSilent() &&
+      finish_dots_.load(std::memory_order_acquire)) {
+    clk_hold_ = false;
+    phase_ = Phase::kTailGap;
+    phase_samples_remaining_ = 1;
   }
 
   if (phase_samples_remaining_ > 0) {
@@ -124,7 +160,7 @@ float CwKeyer::Tick() {
         // A1A: CLK0 has to be up before the first edge, so wait out the lead
         // time first (later elements get theirs inside the preceding gap).
         if (IsA1a() && !clk_wanted_.load(std::memory_order_relaxed) &&
-            text_[char_index_] != '\0' && element_index_ >= pattern_.length) {
+            HasElementToStart()) {
           RequestClk(true);
           clk_hold_ = true;
           phase_ = Phase::kLead;
@@ -142,7 +178,17 @@ float CwKeyer::Tick() {
         // Element finished sounding; release the key and insert the gap that
         // follows it.
         tone_->SetKey(false);
-        if (element_index_ < pattern_.length) {
+        if (dot_mode_) {
+          // The edge decays inside the gap, so the gap runs envelope + unit.
+          if (finish_dots_.load(std::memory_order_acquire)) {
+            clk_hold_ = false;
+            phase_ = Phase::kTailGap;
+            phase_samples_remaining_ = hardware_config::kEnvelopeSamples;
+          } else {
+            phase_ = Phase::kIntraGap;
+            phase_samples_remaining_ = dot_gap_samples_;
+          }
+        } else if (element_index_ < pattern_.length) {
           phase_ = Phase::kIntraGap;
           phase_samples_remaining_ =
               SamplesForUnits(morse::kIntraCharGapUnits);
@@ -160,6 +206,7 @@ float CwKeyer::Tick() {
       case Phase::kTailGap:
         // The envelope has had time to decay; the string is done.
         phase_ = Phase::kIdle;
+        dot_mode_ = false;
         busy_.store(false, std::memory_order_release);
         break;
     }
@@ -167,7 +214,37 @@ float CwKeyer::Tick() {
 
   const float x = tone_->Next();
   UpdateClkRequests();
+  UpdateI2cQuiet();
   return x;
+}
+
+// The A1A lead before the first element: is there one to start?
+bool CwKeyer::HasElementToStart() const {
+  if (dot_mode_) {
+    return !finish_dots_.load(std::memory_order_acquire);
+  }
+  return text_[char_index_] != '\0' && element_index_ >= pattern_.length;
+}
+
+// The guard applies on both sides: after the OFF request (its write is still
+// on the bus) and before the next ON request.
+void CwKeyer::UpdateI2cQuiet() {
+  bool quiet = true;
+  if (IsA1a()) {
+    if (clk_wanted_.load(std::memory_order_relaxed)) {
+      clk_off_ticks_ = 0;
+    } else if (clk_off_ticks_ <= hardware_config::kA1aLcdGuardSamples) {
+      ++clk_off_ticks_;  // 1 on the tick of the OFF request
+    }
+    const bool in_gap = phase_ == Phase::kIntraGap ||
+                        phase_ == Phase::kInterGap ||
+                        phase_ == Phase::kWordGap;
+    quiet = in_gap &&
+            clk_off_ticks_ > hardware_config::kA1aLcdGuardSamples &&
+            phase_samples_remaining_ > hardware_config::kA1aClkLeadSamples +
+                                           hardware_config::kA1aLcdGuardSamples;
+  }
+  i2c_quiet_.store(quiet, std::memory_order_release);
 }
 
 void CwKeyer::RequestClk(bool on) {
@@ -180,6 +257,9 @@ void CwKeyer::RequestClk(bool on) {
 // True when the gap now running is followed by a key down, not by a longer
 // gap (a space) or the end of the string.
 bool CwKeyer::NextIsElement() const {
+  if (dot_mode_) {
+    return !finish_dots_.load(std::memory_order_acquire);
+  }
   if (phase_ == Phase::kIntraGap) {
     return true;
   }
@@ -240,6 +320,19 @@ void CwKeyer::ResetSequence() {
 }
 
 void CwKeyer::StartNextElement() {
+  if (dot_mode_) {
+    clk_hold_ = false;
+    if (finish_dots_.load(std::memory_order_acquire)) {
+      phase_ = Phase::kTailGap;
+      phase_samples_remaining_ = hardware_config::kEnvelopeSamples;
+      return;
+    }
+    tone_->SetKey(true);
+    phase_ = Phase::kElement;
+    phase_samples_remaining_ = dot_key_samples_;
+    return;
+  }
+
   // Still inside a character?
   if (element_index_ < pattern_.length) {
     const bool is_dah = (pattern_.bits >> (7 - element_index_)) & 0x01;

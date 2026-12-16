@@ -14,6 +14,7 @@
 #include "button_event.h"
 #include "cw_keyer.h"
 #include "hardware_config.h"
+#include "measure_mode.h"
 #include "message_queue.h"
 #include "modulator.h"
 #include "si5351a.h"
@@ -46,8 +47,8 @@ enum class UiMode : uint8_t {
   kTestDuty,     // fixed duty, carrier off - measure to set kModKCal
   kTestCarrier,  // carrier only, x = 0
   kTestTone,     // continuous A2A tone
-  kTestDot,      // continuous A1A dits, CLK0 switched as in the CW mode
   kTestBurst,    // tone for 5s at the start of every minute, silent otherwise
+  kTestMeasure,  // D:MEASURE: the JARD spurious measurement states, 1.5W
   kCount,
 };
 
@@ -64,7 +65,10 @@ class UiControllerTask final : public Task {
                    Si5351A& si5351a, CwKeyer& keyer);
 
   /// The tone generator whose pitch the TONE mode sets.
-  void SetToneGenerator(ToneGenerator* tone) { tone_ = tone; }
+  void SetToneGenerator(ToneGenerator* tone) {
+    tone_ = tone;
+    measure_.SetToneGenerator(tone);
+  }
 
   /// The ADC whose microphone peak the MIC GAIN mode shows.
   void SetAdcSampler(AdcSampler* adc) { adc_ = adc; }
@@ -113,7 +117,6 @@ class UiControllerTask final : public Task {
   void AdjustPower(int direction);
   void ApplyTxSettings();
   void UpdateArdfStopHold();
-  void UpdateDot();
   static bool IsModeEnabled(UiMode mode);
   static UiMode FirstMode();
   static UiMode NextMode(UiMode mode);
@@ -131,8 +134,13 @@ class UiControllerTask final : public Task {
   bool SplashActive() const;
 
   void UpdateDisplay();
+  bool DisplayWritable() const;
+  void UpdateMicPeak();
   void FormatLine1(char* out, size_t size) const;
   void FormatLine2(char* out, size_t size) const;
+  void FormatMeasureLine1(char* out, size_t size) const;
+  void FormatMeasureLine2(char* out, size_t size) const;
+  char StatusChar() const;
 
  private:
   MessageQueue<ButtonEvent> event_queue_;
@@ -179,6 +187,10 @@ class UiControllerTask final : public Task {
   int64_t burst_start_ms_;
   int64_t burst_last_cycle_;
   bool burst_tx_active_;
+
+  // D:MEASURE
+  MeasureMode measure_;
+  int64_t mic_clip_until_ms_ = 0;  // A3E MIC: show CLIP! until then
 
   std::atomic<float> battery_voltage_;
 

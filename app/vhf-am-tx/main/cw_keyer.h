@@ -64,6 +64,23 @@ class CwKeyer {
   /// picked up on the next tick.
   void Send(const char* text);
 
+  /// D:MEASURE: one dit and one unit of silence, over and over, until Stop()
+  /// or FinishDots(). `unit_samples` is the unit in ticks. The 5ms edges sit
+  /// inside the dit (key held for unit - kEnvelopeSamples, so the flat top is
+  /// unit - 10ms) and the silence after the falling edge is a full unit. No
+  /// Morse table, no character or word gaps, and SetWpm() does not apply.
+  /// Staged like Send(); a later Send() or SendDots() replaces it.
+  void SendDots(uint32_t unit_samples);
+
+  /// Ends a SendDots() run once the dit in progress (if any) has been sent in
+  /// full. IsBusy() drops when its envelope has decayed: at most one unit.
+  void FinishDots() { finish_dots_.store(true, std::memory_order_release); }
+
+  /// A1A: true while an I2C write cannot get in the way of a CLK0 switch -
+  /// inside a gap, at least kA1aLcdGuardSamples after the OFF request and as
+  /// long before the next ON request. Always true for A2A.
+  bool IsI2cQuiet() const { return i2c_quiet_.load(std::memory_order_acquire); }
+
   /// Stops at the next tick and releases the key (the envelope still decays
   /// over 5ms). Cancels a Send() that has not started yet.
   void Stop();
@@ -95,6 +112,8 @@ class CwKeyer {
   void IRAM_ATTR RequestClk(bool on);
   void IRAM_ATTR UpdateClkRequests();
   bool IRAM_ATTR NextIsElement() const;
+  bool IRAM_ATTR HasElementToStart() const;
+  void IRAM_ATTR UpdateI2cQuiet();
 
  private:
   ToneGenerator* tone_;
@@ -107,6 +126,16 @@ class CwKeyer {
   std::atomic<bool> stop_request_;
   std::atomic<bool> manual_key_;
   bool manual_active_;
+
+  // SendDots(): staged with the text, latched on load.
+  std::atomic<bool> pending_dots_{false};
+  uint32_t pending_dot_unit_ = 0;
+  bool dot_mode_ = false;
+  uint32_t dot_key_samples_ = 0;  // key held: unit - envelope
+  uint32_t dot_gap_samples_ = 0;  // key up: envelope + unit
+  std::atomic<bool> finish_dots_{false};
+  std::atomic<bool> i2c_quiet_{true};
+  uint32_t clk_off_ticks_ = 0;  // ticks since CLK0 was last wanted, capped
 
   size_t char_index_;
   morse::Pattern pattern_;

@@ -2200,6 +2200,17 @@
 		(uuid "293b6cac-615b-4058-b2f4-10f0b94ef883")
 	)
 	(gr_rect
+		(start 51.2 53)
+		(end 89.4 65.8)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "72b31028-7cf7-40af-9a49-aa403fbc0699")
+	)
+	(gr_rect
 		(start 59.84 71.82)
 		(end 80.16 74.38)
 		(stroke

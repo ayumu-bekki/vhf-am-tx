@@ -100,6 +100,13 @@ class TxController {
   /// Requests the stop sequence (spec 8.3). Also cancels a queued start.
   void RequestStop();
 
+  /// Stop, with the modulation wound down first (D:MEASURE): a SendDots() run
+  /// sends the dit in progress to the end, a held key decays over its 5ms
+  /// envelope, the voice and the continuous tone fade x to 0 over 5ms
+  /// (Modulator::StartXFadeOut()). Then the normal stop sequence. If that
+  /// takes longer than kTxDrainMaxMs the stop goes ahead anyway.
+  void RequestStopAfterDrain();
+
   /// Key down / key up once in kTxReady or kTxKeyed.
   void SetKeyed(bool keyed);
 
@@ -127,6 +134,10 @@ class TxController {
  private:
   void TransitionTo(TxState state);
 
+  /// RequestStopAfterDrain() handling. True while Tick() should hold the
+  /// state where it is.
+  bool HandleDrain(TxState state);
+
   /// A1A is in force for the transmission that is up or starting.
   bool IsA1aActive() const { return a1a_active_; }
 
@@ -142,6 +153,9 @@ class TxController {
   std::atomic<bool> start_request_;
   std::atomic<bool> stop_request_;
   std::atomic<bool> keyed_request_;
+  std::atomic<bool> drain_request_{false};
+  bool draining_ = false;        // Tick() only
+  int64_t drain_start_ms_ = 0;   // Tick() only
 
   std::atomic<ModulationSource> keyed_source_;
   std::atomic<uint8_t> power_index_;
