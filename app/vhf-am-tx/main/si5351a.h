@@ -20,6 +20,10 @@ namespace transmitter_system {
 class Si5351A {
  public:
   static constexpr uint8_t kI2cDefaultAddr = 0x60;
+  // The datasheet fixes the 10-MSOP at 0x60 (no A0 pin), but a batch marked
+  // Si5351A-B-GT was found answering at 0x6F with an otherwise normal register
+  // map. Setup() falls back to it so the board still works with such parts.
+  static constexpr uint8_t kI2cFallbackAddr = 0x6F;
 
   // 周波数設定
   static constexpr uint32_t kXtalFreq = 25000000;     // 水晶発振器: 25MHz
@@ -112,7 +116,9 @@ class Si5351A {
   Si5351A();
   ~Si5351A();
 
-  bool Setup(const uint8_t address);
+  /// Finds the part at kI2cDefaultAddr, or failing that kI2cFallbackAddr
+  /// (logged as a warning), and puts it in a known idle state.
+  bool Setup();
 
   /// Programs the PLL and MultiSynth for the requested output frequency.
   ///

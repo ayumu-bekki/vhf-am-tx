@@ -17898,7 +17898,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "TestPoint:TestPoint_THTPad_D1.5mm_Drill0.7mm"
+		(property "Footprint" "TestPoint:TestPoint_Loop_D2.50mm_Drill1.0mm"
 			(at 25.4 25.4 0)
 			(hide yes)
 			(show_name no)
@@ -20240,7 +20240,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "0.047μ"
+		(property "Value" "47n"
 			(at 175.26 240.0235 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -21816,7 +21816,7 @@
 				)
 			)
 		)
-		(property "Value" "0.047μ"
+		(property "Value" "47n"
 			(at 149.8536 229.87 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -24571,7 +24571,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "0.047μ"
+		(property "Value" "47n"
 			(at 147.32 269.2335 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -29766,7 +29766,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "0.047μ"
+		(property "Value" "47n"
 			(at 160.02 269.2335 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -50646,7 +50646,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "4.7µ"
+		(property "Value" "10µ"
 			(at 78.74 229.8635 0)
 			(show_name no)
 			(do_not_autoplace no)

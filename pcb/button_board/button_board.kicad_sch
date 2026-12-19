@@ -1977,7 +1977,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "button_board:SW_Slide_SPDT_NKK_CS-12AAP1"
 			(at 74.93 26.67 0)
 			(hide yes)
 			(show_name no)

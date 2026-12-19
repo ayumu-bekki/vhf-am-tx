@@ -35,7 +35,7 @@ Si5351A::~Si5351A() {
   }
 }
 
-bool Si5351A::Setup(const uint8_t address) {
+bool Si5351A::Setup() {
   std::lock_guard<std::mutex> lock(mutex_);
 
   // Get the I2C bus handle
@@ -43,6 +43,23 @@ bool Si5351A::Setup(const uint8_t address) {
   if (!bus_handle) {
     ESP_LOGE(kTag, "I2C bus not initialized");
     return false;
+  }
+
+  // Same reasoning as the display: probe before assuming the part is there,
+  // so "not fitted" is distinguishable from "misbehaving".
+  uint8_t address = kI2cDefaultAddr;
+  if (i2c_master_probe(bus_handle, address, kProbeTimeoutMs) != ESP_OK) {
+    if (i2c_master_probe(bus_handle, kI2cFallbackAddr, kProbeTimeoutMs) !=
+        ESP_OK) {
+      ESP_LOGE(kTag, "Si5351A not responding at address 0x%02X or 0x%02X",
+               kI2cDefaultAddr, kI2cFallbackAddr);
+      return false;
+    }
+    address = kI2cFallbackAddr;
+    ESP_LOGW(kTag,
+             "Si5351A found at 0x%02X, not the datasheet address 0x%02X: "
+             "possibly a non-genuine part",
+             address, kI2cDefaultAddr);
   }
 
   // Add device to the bus
@@ -55,15 +72,6 @@ bool Si5351A::Setup(const uint8_t address) {
       i2c_master_bus_add_device(bus_handle, &dev_config, &dev_handle_);
   if (ret != ESP_OK) {
     ESP_LOGE(kTag, "Failed to add Si5351A device: %s", esp_err_to_name(ret));
-    dev_handle_ = nullptr;
-    return false;
-  }
-
-  // Same reasoning as the display: probe before assuming the part is there,
-  // so "not fitted" is distinguishable from "misbehaving".
-  if (i2c_master_probe(bus_handle, address, kProbeTimeoutMs) != ESP_OK) {
-    ESP_LOGE(kTag, "Si5351A not responding at address 0x%02X", address);
-    i2c_master_bus_rm_device(dev_handle_);
     dev_handle_ = nullptr;
     return false;
   }

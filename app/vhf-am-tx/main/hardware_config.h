@@ -488,7 +488,7 @@ constexpr uint32_t kI2cBusStabilizeDelayMs = 100;
 
 constexpr uint8_t kLcdColumns = 16;
 constexpr uint8_t kLcdLines = 2;
-constexpr uint8_t kLcdContrast = 40;
+constexpr uint8_t kLcdContrast = 60;  // TEMP: was 40 (v0.3 bring-up test)
 constexpr uint32_t kDisplayUpdateIntervalMs = 100;
 
 // Title screen after power-on: kBootTitle on the top line, the callsign on the

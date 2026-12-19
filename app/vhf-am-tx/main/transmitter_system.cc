@@ -153,7 +153,7 @@ bool TransmitterSystem::InitializeHardware() {
   if (!bus_ok) {
     ESP_LOGE(kTag, "I2C bus not available");
   }
-  const bool si5351a_ok = si5351a_.Setup(Si5351A::kI2cDefaultAddr);
+  const bool si5351a_ok = si5351a_.Setup();
   const bool lcd_ok =
       lcd_.Setup(ST7032::kI2cDefaultAddr, hardware_config::kLcdColumns,
                  hardware_config::kLcdLines);
