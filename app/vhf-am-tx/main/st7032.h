@@ -99,9 +99,11 @@ class ST7032 {
 
   /// Adds the device to the shared bus and runs the power-on sequence.
   /// Unlike the B-Fox version there is no i2c_port argument: the bus handle
-  /// comes from i2c_util.
+  /// comes from i2c_util. `contrast` (0-63) goes in before the follower is
+  /// switched on, as the AQM1602Y initial-setting example does, so the booster
+  /// is running during the 200ms power-stable wait.
   bool Setup(const uint8_t address, const uint8_t cols, const uint8_t lines,
-             const uint8_t charsize = kLcd5x8dots);
+             const uint8_t contrast, const uint8_t charsize = kLcd5x8dots);
 
   void SetContrast(uint8_t contrast);
   void Clear();
@@ -124,6 +126,8 @@ class ST7032 {
   void SetEntryMode(uint8_t set_bit);
   void NormalFunctionSet();
   void ExtendFunctionSet();
+  /// Contrast set + Power/ICON/Contrast (booster on). Needs IS=1.
+  void ContrastCommands(uint8_t contrast);
   void Command(const uint8_t value);
   uint8_t DdramAddress(uint8_t col, uint8_t row) const;
   bool Transmit(const uint8_t* buffer, size_t size);

@@ -48,7 +48,8 @@ ST7032::~ST7032() {
 }
 
 bool ST7032::Setup(const uint8_t address, const uint8_t cols,
-                   const uint8_t lines, const uint8_t charsize) {
+                   const uint8_t lines, const uint8_t contrast,
+                   const uint8_t charsize) {
   num_cols_ = std::min(cols, kMaxColumns);
   num_lines_ = lines;
 
@@ -96,6 +97,9 @@ bool ST7032::Setup(const uint8_t address, const uint8_t cols,
 
   ExtendFunctionSet();
   Command(kLcdExSetbiasosc | kLcdBias1_5 | kLcdOsc183hz);
+  // Booster on before the follower, then wait for VOUT to settle
+  // (AQM1602Y initial-setting example: 0x14, 0x70, 0x56, 0x6C, 200ms).
+  ContrastCommands(contrast);
   Command(kLcdExFollowercontrol | kLcdFollowerOn | kLcdRab2_00);
   vTaskDelay(pdMS_TO_TICKS(200));
   NormalFunctionSet();
@@ -115,10 +119,14 @@ bool ST7032::Setup(const uint8_t address, const uint8_t cols,
 
 void ST7032::SetContrast(uint8_t contrast) {
   ExtendFunctionSet();
+  ContrastCommands(contrast);
+  NormalFunctionSet();
+}
+
+void ST7032::ContrastCommands(uint8_t contrast) {
   Command(kLcdExContrastsetl | (contrast & 0x0f));
   Command(kLcdExPowiconcontrasth | kLcdIconOn | kLcdBoostOn |
           ((contrast >> 4) & 0x03));
-  NormalFunctionSet();
 }
 
 void ST7032::Clear() {

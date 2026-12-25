@@ -156,9 +156,8 @@ bool TransmitterSystem::InitializeHardware() {
   const bool si5351a_ok = si5351a_.Setup();
   const bool lcd_ok =
       lcd_.Setup(ST7032::kI2cDefaultAddr, hardware_config::kLcdColumns,
-                 hardware_config::kLcdLines);
+                 hardware_config::kLcdLines, hardware_config::kLcdContrast);
   if (lcd_ok) {
-    lcd_.SetContrast(hardware_config::kLcdContrast);
     lcd_.Clear();
     // Same text the UI shows next, so the title is on screen from the moment
     // the display is up, not only once the UI task starts.
